@@ -107,6 +107,11 @@ export default async function handler(req, res) {
     const u = email && await getUser(email);
     if (!u) throw new Fail(401, r === 'v1' ? 'API key inválida.' : 'Inicia sesión de nuevo.');
 
+    if (r === 'usage') {
+      const used = Number(await db('GET', 'rl:chat:' + email) || 0);
+      const reset = used ? Number(await sql('SELECT exp - unixepoch() FROM kv WHERE k = ?', 'rl:chat:' + email)) : 0;
+      return res.json({ used: Math.min(used, 15), max: 15, reset, credits: (await profile(u)).credits });
+    }
     if (r === 'me') return res.json({ user: await profile(u) });
     if (post && r === 'logout') { await db('DEL', 'sess:' + bearer); return res.json({ ok: true }); }
     if (post && r === 'key') {
