@@ -46,12 +46,19 @@ a.back{color:#b7b1ff}.card{background:#18191d;border:1px solid #2e2f35;border-ra
 progress{width:100%;accent-color:#8b83f0}.tabs{display:flex;gap:8px}.tabs .on{border-color:#8b83f0}
 pre{overflow-x:auto;background:#101013;border-radius:12px;padding:14px;font-size:12px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+a.back{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:#f2f2f4;background:#202126;border:1px solid #34353c;border-radius:99px;padding:10px 18px 10px 12px;position:sticky;top:0;z-index:1}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stats .card{text-align:center;justify-items:center;align-content:start}#left{font-size:44px;line-height:96px}
+.ring{position:relative;width:96px;height:96px;display:grid;place-items:center}.ring svg{position:absolute;inset:0;rotate:-90deg;fill:none;stroke-width:3.5}.ring circle{stroke:#2e2f35}.ring #arc{stroke:#8b83f0;stroke-dasharray:0 100;transition:.5s}
+#keyBox{background:#101013;border:1px dashed #44454d;border-radius:12px;padding:14px}
 </style></head><body>
 <main id="apiPage">
-  <a href="/" class="back">← Volver al chat</a>
+  <a href="/" class="back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg>Volver al chat</a>
   <h1>Tu API</h1>
-  <div class="card"><h2>Uso</h2><p id="usage">Cargando...</p><progress id="bar" max="15" value="0"></progress></div>
-  <div class="card"><h2>API key</h2><p id="keyBox"></p><button class="primary" id="newKey">Crear API key</button></div>
+  <div class="stats">
+    <div class="card"><h2>Este minuto</h2><div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9"/><circle id="arc" cx="18" cy="18" r="15.9" pathLength="100"/></svg><b id="used">0/15</b></div><p id="reset">Disponible</p></div>
+    <div class="card"><h2>Créditos</h2><b id="left">…</b><p>de 300</p><progress id="bar" max="300" value="0"></progress></div>
+  </div>
+  <div class="card"><h2>API key</h2><p>Se muestra una sola vez. Guárdala en un lugar seguro.</p><p id="keyBox">Aquí aparecerá tu key</p><button class="primary" id="newKey">Crear API key</button><button id="copyKey" hidden>Copiar key</button></div>
   <div class="card"><h2>Cómo usarla</h2>
     <div class="tabs"><button data-l="curl">cURL</button><button data-l="python">Python</button><button data-l="node">Node.js</button></div>
     <pre id="code"></pre><button id="copy">Copiar código</button></div>
@@ -81,13 +88,16 @@ function showCode() {
 async function usage() {
   try {
     const j = await api('usage');
-    $('#usage').textContent = `${j.used} de ${j.max} solicitudes este minuto${j.reset ? ', se reinicia en ' + j.reset + ' s' : ''}. Te quedan ${j.credits} créditos.`;
-    $('#bar').value = j.used;
-  } catch (e) { $('#usage').textContent = e.message; }
+    $('#used').textContent = j.used + '/' + j.max;
+    $('#arc').style.strokeDasharray = (j.used / j.max * 100) + ' 100';
+    $('#reset').textContent = j.reset ? 'Se reinicia en ' + j.reset + ' s' : 'Disponible';
+    $('#left').textContent = j.credits; $('#bar').value = j.credits;
+  } catch (e) { $('#reset').textContent = e.message; }
 }
+$('#copyKey').onclick = () => navigator.clipboard.writeText($('#keyBox').textContent).then(() => toast('Key copiada.'), () => toast('Mantén pulsada la key para copiarla.'));
 $('#newKey').onclick = async () => {
   if (hasKey && !confirm('La key anterior dejará de funcionar. ¿Continuar?')) return;
-  try { const { key } = await api('key', {}); hasKey = true; $('#keyBox').textContent = key; toast('Key creada. Cópiala ahora, no se vuelve a mostrar.'); }
+  try { const { key } = await api('key', {}); hasKey = true; $('#keyBox').textContent = key; $('#copyKey').hidden = false; toast('Key creada. Cópiala ahora, no se vuelve a mostrar.'); }
   catch (e) { toast(e.message); }
 };
 document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; showCode(); });
