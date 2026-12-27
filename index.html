@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101013"><title>Yume 夢</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font:15px/1.5 Geist,system-ui,sans-serif;background:#101013;color:#f2f2f4;height:100dvh;overflow:hidden}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid #2e2f35;background:#202126;border-radius:12px;padding:10px 14px}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid #b7b1ff;outline-offset:2px}
+.primary{background:#8b83f0;border-color:#aaa4ff;color:#14112e;font-weight:600;box-shadow:0 4px 0 #4a449c}
+input,select,textarea{width:100%;background:#101013;border:1px solid #2e2f35;border-radius:12px;padding:12px}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #27282d}
+.logo{font-weight:800;font-size:22px;margin-right:auto}
+.logo b{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid #8b83f0;border-radius:11px;margin-right:8px}
+#auth{height:100%;overflow:auto;padding:24px 16px}
+#authForm{max-width:420px;margin:auto;background:#18191d;border:1px solid #2e2f35;border-radius:22px;padding:28px;display:grid;gap:14px}
+h1{font-size:34px;line-height:1.1;letter-spacing:-1px}
+label{display:grid;gap:6px;font-weight:600}
+.check{display:flex;gap:8px;font-weight:400}.check input{width:auto}
+.link{background:none;border:0;color:#aaa}
+#app{height:100%;max-width:780px;margin:auto;display:flex;flex-direction:column}
+#chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:11px 15px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;background:#1c1d22;border:1px solid #2e2f35;align-self:flex-start}
+.msg.user{align-self:flex-end;background:#8b83f0;color:#14112e;border:0}
+.empty{margin:auto;text-align:center;color:#999}
+#composer{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #27282d}
+textarea{resize:none}
+#side{position:fixed;inset:0 auto 0 0;width:min(310px,85vw);background:#18191d;border-right:1px solid #2e2f35;padding:16px;display:flex;flex-direction:column;gap:10px;transform:translateX(-101%);transition:.25s;z-index:3;visibility:hidden}
+#side.open{transform:none;visibility:visible}
+#list{flex:1;overflow:auto;display:grid;align-content:start;gap:6px}
+#list button{text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#list .on{border-color:#8b83f0}
+#veil{position:fixed;inset:0;background:#0009;z-index:2}
+#keyBox{font-size:12px;overflow-wrap:anywhere;user-select:all;color:#7fd8ae}
+#toast{position:fixed;top:14px;left:50%;translate:-50%;width:min(360px,92vw);background:#23242b;border:1px solid #8b83f0;border-radius:14px;padding:14px;z-index:5}
+.lic{text-align:center;font-size:12px;color:#999;padding-top:12px}.lic a{color:#b7b1ff}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<section id="auth" hidden>
+<form id="authForm">
+  <div class="logo"><b>夢</b>Yume</div>
+  <h1 id="title">Crea tu cuenta</h1>
+  <label class="reg">Nombre<input name="name" maxlength="40" autocomplete="name"></label>
+  <label class="reg">Género<select name="gender"><option value="">Elige una opción</option><option value="female">Femenino (female)</option><option value="male">Masculino (male)</option></select></label>
+  <label>Email<input name="email" type="email" required autocomplete="email"></label>
+  <label>Contraseña<input name="password" type="password" minlength="8" required></label>
+  <label class="check reg"><input type="checkbox" name="terms">Acepto que mis mensajes se procesan en servidores de voluntarios y no escribiré datos privados</label>
+  <p id="error" role="alert" style="color:#ff9ba6"></p>
+  <button class="primary" id="submit">Crear cuenta</button>
+  <button type="button" class="link" id="switch">Ya tengo cuenta</button>
+</form>
+<p class="lic">© 2026 @Yume · <a href="/LICENSE.txt" target="_blank">Licencia MIT</a></p>
+</section>
+<div id="app" hidden>
+  <header><button id="menu" aria-label="Abrir menú">☰</button><div class="logo">Yume 夢</div><span id="credits"></span></header>
+  <main id="chat" aria-live="polite"></main>
+  <form id="composer"><textarea id="input" rows="1" placeholder="Escribe a Yume..." aria-label="Mensaje"></textarea><button class="primary" id="send">Enviar</button></form>
+</div>
+<div id="veil" hidden></div>
+<aside id="side">
+  <strong id="who"></strong>
+  <button class="primary" id="newChat">Nuevo chat</button>
+  <div id="list"></div>
+  <button id="delChat">Borrar este chat</button>
+  <button id="newKey">Crear API key</button>
+  <p id="keyBox"></p>
+  <button id="logout">Cerrar sesión</button>
+  <p class="lic">© 2026 @Yume · <a href="/LICENSE.txt" target="_blank">Licencia MIT</a></p>
+</aside>
+<div id="toast" role="status" hidden></div>
+<script>
+const $ = s => document.querySelector(s);
+const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}, del(k){try{localStorage.removeItem(k)}catch{}} };
+let token = store.get('yume_token'), user, chats = [], current, register = true, busy = false, timer;
+
+async function api(route, body) {
+  const r = await fetch('/api/' + route, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || 'No se pudo conectar. Inténtalo de nuevo.'), { status: r.status });
+  return j;
+}
+function toast(t) { $('#toast').textContent = t; $('#toast').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('#toast').hidden = true, 6000); }
+function drawer(open) { $('#side').classList.toggle('open', open); $('#veil').hidden = !open; }
+function showAuth() { $('#auth').hidden = false; $('#app').hidden = true; drawer(false); setMode(register); }
+function setMode(reg) {
+  register = reg;
+  document.querySelectorAll('.reg').forEach(e => { e.hidden = !reg; e.querySelector('input,select').required = reg; });
+  $('#title').textContent = reg ? 'Crea tu cuenta' : 'Inicia sesión';
+  $('#submit').textContent = reg ? 'Crear cuenta' : 'Entrar';
+  $('#switch').textContent = reg ? 'Ya tengo cuenta' : 'Crear una cuenta';
+  $('#error').textContent = '';
+}
+function enter(u) {
+  user = u;
+  try { chats = JSON.parse(store.get('yume_chats_' + u.email)) || []; } catch { chats = []; }
+  current = chats[0] || newChat();
+  $('#auth').hidden = true; $('#app').hidden = false; $('#who').textContent = u.name;
+  $('#keyBox').textContent = u.hasKey ? 'Ya tienes una key. Crear otra anula la anterior.' : '';
+  render();
+}
+function newChat() { const c = { id: Date.now(), messages: [] }; chats.unshift(c); return c; }
+function save() { store.set('yume_chats_' + user.email, JSON.stringify(chats.slice(0, 30))); }
+function bubble(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; $('#chat').append(d); $('#chat').scrollTop = 1e9; return d; }
+function render() {
+  $('#credits').textContent = user.credits + ' créditos';
+  $('#chat').textContent = '';
+  if (!current.messages.length) bubble('empty', 'Hola, ' + user.name + '. Soy Yume, ¿en qué soñamos hoy?');
+  current.messages.forEach(m => bubble('msg ' + m.role, m.content));
+  $('#list').textContent = '';
+  chats.forEach(c => {
+    const b = document.createElement('button');
+    b.textContent = c.messages[0]?.content || 'Chat nuevo';
+    if (c === current) b.className = 'on';
+    b.onclick = () => { if (busy) return; current = c; drawer(false); render(); };
+    $('#list').append(b);
+  });
+}
+$('#switch').onclick = () => setMode(!register);
+$('#authForm').onsubmit = async e => {
+  e.preventDefault();
+  $('#submit').disabled = true; $('#error').textContent = '';
+  try {
+    const j = await api(register ? 'register' : 'login', Object.fromEntries(new FormData(e.target)));
+    token = j.token; store.set('yume_token', token); e.target.reset(); enter(j.user);
+    toast((j.user.gender === 'female' ? '¡Bienvenida, ' : '¡Bienvenido, ') + j.user.name + '! Este proyecto fue creado por @Yume. Actualizaciones constantes ✨');
+  } catch (err) { $('#error').textContent = err.message; }
+  $('#submit').disabled = false;
+};
+$('#composer').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('#input').value.trim();
+  if (!text || busy) return;
+  busy = true; $('#send').disabled = true; $('#input').value = '';
+  const c = current;
+  c.messages.push({ role: 'user', content: text }); render();
+  const wait = bubble('msg', 'Yume está soñando...');
+  try {
+    const j = await api('chat', { messages: c.messages.slice(-16) });
+    user.credits = j.credits;
+    c.messages.push({ role: 'assistant', content: j.text }); save(); render();
+  } catch (err) {
+    c.messages.pop(); wait.remove(); render(); $('#input').value = text; toast(err.message);
+    if (err.status === 401) showAuth();
+  }
+  busy = false; $('#send').disabled = false;
+};
+$('#input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); } };
+$('#menu').onclick = () => drawer(true);
+$('#veil').onclick = () => drawer(false);
+$('#newChat').onclick = () => { if (busy) return; current = chats.find(c => !c.messages.length) || newChat(); drawer(false); render(); };
+$('#delChat').onclick = () => { if (busy || !confirm('¿Borrar este chat?')) return; chats = chats.filter(c => c !== current); current = chats[0] || newChat(); save(); render(); };
+$('#newKey').onclick = async () => {
+  if (user.hasKey && !confirm('La key anterior dejará de funcionar. ¿Continuar?')) return;
+  try { const { key } = await api('key', {}); user.hasKey = true; $('#keyBox').textContent = key; toast('Key creada. Cópiala ahora, no se vuelve a mostrar.'); }
+  catch (e) { toast(e.message); }
+};
+$('#logout').onclick = async () => { await api('logout', {}).catch(() => {}); token = null; store.del('yume_token'); register = false; showAuth(); };
+if (token) api('me').then(j => enter(j.user)).catch(showAuth); else showAuth();
+</script>
+</body></html>
