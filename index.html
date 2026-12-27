@@ -46,6 +46,7 @@ a.back{color:#b7b1ff}.card{background:#18191d;border:1px solid #2e2f35;border-ra
 progress{width:100%;accent-color:#8b83f0}.tabs{display:flex;gap:8px}.tabs .on{border-color:#8b83f0}
 pre{overflow-x:auto;background:#101013;border-radius:12px;padding:14px;font-size:12px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.lic{text-align:center;font-size:12px;color:#999;padding-top:12px}.lic a{color:#b7b1ff}
 </style></head><body>
 <section id="auth" hidden>
 <form id="authForm">
@@ -65,22 +66,13 @@ pre{overflow-x:auto;background:#101013;border-radius:12px;padding:14px;font-size
   <button type="button" class="link" id="back">Volver</button>
   <button type="button" class="link" id="switch">Ya tengo cuenta</button>
 </form>
-<p class="lic">© 2026 @Yume · <a href="/LICENSE.txt" target="_blank">Licencia MIT</a></p>
+<p class="lic">© 2026 @Yume · <a href="/LICENSE.txt" target="_blank">Licencia MIT</a> · v3</p>
 </section>
 <div id="app" hidden>
   <header><button id="menu" aria-label="Abrir menú">☰</button><div class="logo">Yume 夢</div><span id="credits"></span></header>
   <main id="chat" aria-live="polite"></main>
   <form id="composer"><textarea id="input" rows="1" placeholder="Escribe a Yume..." aria-label="Mensaje"></textarea><button class="primary" id="send">Enviar</button></form>
 </div>
-<section id="apiPage" hidden>
-  <a href="#" class="back">← Volver al chat</a>
-  <h1>Tu API</h1>
-  <div class="card"><h2>Uso</h2><p id="usage">Cargando...</p><progress id="bar" max="15" value="0"></progress></div>
-  <div class="card"><h2>API key</h2><p id="keyBox"></p><button class="primary" id="newKey">Crear API key</button></div>
-  <div class="card"><h2>Cómo usarla</h2>
-    <div class="tabs"><button data-l="curl">cURL</button><button data-l="python">Python</button><button data-l="node">Node.js</button></div>
-    <pre id="code"></pre><button id="copy">Copiar código</button></div>
-</section>
 <div id="veil" hidden></div>
 <aside id="side">
   <strong id="who"></strong>
@@ -89,13 +81,13 @@ pre{overflow-x:auto;background:#101013;border-radius:12px;padding:14px;font-size
   <button id="delChat">Borrar este chat</button>
   <button id="goApi">API y límites</button>
   <button id="logout">Cerrar sesión</button>
-  <p class="lic">© 2026 @Yume · <a href="/LICENSE.txt" target="_blank">Licencia MIT</a></p>
+  <p class="lic">© 2026 @Yume · <a href="/LICENSE.txt" target="_blank">Licencia MIT</a> · v3</p>
 </aside>
 <dialog id="toast"><p id="toastText"></p><form method="dialog"><button class="primary">Entendido</button></form></dialog>
 <script>
 const $ = s => document.querySelector(s);
 const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}, del(k){try{localStorage.removeItem(k)}catch{}} };
-let token = store.get('yume_token'), user, chats = [], current, register = true, busy = false, step = 1, lang = 'curl';
+let token = store.get('yume_token'), user, chats = [], current, register = true, busy = false, step = 1;
 
 async function api(route, body) {
   const r = await fetch('/api/' + route, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body) });
@@ -105,7 +97,7 @@ async function api(route, body) {
 }
 function toast(t) { $('#toastText').textContent = t; if (!$('#toast').open) $('#toast').showModal(); }
 function drawer(open) { $('#side').classList.toggle('open', open); $('#veil').hidden = !open; }
-function showAuth() { $('#auth').hidden = false; $('#app').hidden = true; $('#apiPage').hidden = true; drawer(false); setMode(register); }
+function showAuth() { $('#auth').hidden = false; $('#app').hidden = true; drawer(false); setMode(register); }
 function setMode(reg) { register = reg; setStep(1); }
 function setStep(n) {
   step = n;
@@ -118,35 +110,12 @@ function setStep(n) {
   $('#switch').hidden = n === 2; $('#back').hidden = n === 1;
   $('#error').textContent = '';
 }
-const samples = {
-  curl: (u) => `curl ${u} \\\n  -H "Authorization: Bearer TU_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"messages":[{"role":"user","content":"Hola"}]}'`,
-  python: (u) => `# pip install requests\nimport requests\n\nr = requests.post(\n    "${u}",\n    headers={"Authorization": "Bearer TU_API_KEY"},\n    json={"messages": [{"role": "user", "content": "Hola"}]},\n    timeout=70,\n)\ndata = r.json()\nprint(data["choices"][0]["message"]["content"] if r.ok else data["error"]["message"])`,
-  node: (u) => `// Node 18 o superior, archivo .mjs\nconst r = await fetch("${u}", {\n  method: "POST",\n  headers: { Authorization: "Bearer TU_API_KEY", "Content-Type": "application/json" },\n  body: JSON.stringify({ messages: [{ role: "user", content: "Hola" }] })\n});\nconst data = await r.json();\nconsole.log(r.ok ? data.choices[0].message.content : data.error.message);`
-};
-function showCode() {
-  $('#code').textContent = samples[lang](location.origin + '/v1/chat/completions');
-  document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === lang));
-}
-async function route() {
-  if (!user || !$('#auth').hidden) return;
-  const onApi = location.hash === '#api';
-  $('#app').hidden = onApi; $('#apiPage').hidden = !onApi; drawer(false);
-  if (!onApi) return render();
-  showCode();
-  try {
-    const j = await api('usage');
-    user.credits = j.credits;
-    $('#usage').textContent = `${j.used} de ${j.max} solicitudes este minuto${j.reset ? ', se reinicia en ' + j.reset + ' s' : ''}. Te quedan ${j.credits} créditos.`;
-    $('#bar').value = j.used;
-  } catch (e) { $('#usage').textContent = e.message; }
-}
 function enter(u) {
   user = u;
   try { chats = JSON.parse(store.get('yume_chats_' + u.email)) || []; } catch { chats = []; }
   current = chats[0] || newChat();
   $('#auth').hidden = true; $('#app').hidden = false; $('#who').textContent = u.name;
-  $('#keyBox').textContent = u.hasKey ? 'Ya tienes una key. Crear otra anula la anterior.' : '';
-  route();
+  render();
 }
 function newChat() { const c = { id: Date.now(), messages: [] }; chats.unshift(c); return c; }
 function save() { store.set('yume_chats_' + user.email, JSON.stringify(chats.slice(0, 30))); }
@@ -168,7 +137,12 @@ function render() {
 $('#switch').onclick = () => setMode(!register);
 $('#authForm').onsubmit = async e => {
   e.preventDefault();
-  if (register && step === 1) return setStep(2);
+  if (register && step === 1) {
+    $('#submit').disabled = true; $('#error').textContent = 'Verificando...';
+    try { await api('check', Object.fromEntries(new FormData(e.target))); setStep(2); }
+    catch (err) { $('#error').textContent = err.message; }
+    $('#submit').disabled = false; return;
+  }
   $('#submit').disabled = true; $('#error').textContent = '';
   try {
     const j = await api(register ? 'register' : 'login', Object.fromEntries(new FormData(e.target)));
@@ -200,17 +174,9 @@ $('#menu').onclick = () => drawer(true);
 $('#veil').onclick = () => drawer(false);
 $('#newChat').onclick = () => { if (busy) return; current = chats.find(c => !c.messages.length) || newChat(); drawer(false); render(); };
 $('#delChat').onclick = () => { if (busy || !confirm('¿Borrar este chat?')) return; chats = chats.filter(c => c !== current); current = chats[0] || newChat(); save(); render(); };
-$('#newKey').onclick = async () => {
-  if (user.hasKey && !confirm('La key anterior dejará de funcionar. ¿Continuar?')) return;
-  try { const { key } = await api('key', {}); user.hasKey = true; $('#keyBox').textContent = key; toast('Key creada. Cópiala ahora, no se vuelve a mostrar.'); }
-  catch (e) { toast(e.message); }
-};
 $('#logout').onclick = async () => { await api('logout', {}).catch(() => {}); token = null; store.del('yume_token'); register = false; showAuth(); };
 $('#back').onclick = () => setStep(1);
-$('#goApi').onclick = () => { location.hash = 'api'; };
-window.onhashchange = route;
-document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; showCode(); });
-$('#copy').onclick = () => navigator.clipboard.writeText($('#code').textContent).then(() => toast('Código copiado.'), () => toast('No se pudo copiar. Selecciónalo a mano.'));
+$('#goApi').onclick = () => { location.href = '/panel.html'; };
 if (token) api('me').then(j => enter(j.user)).catch(showAuth); else showAuth();
 </script>
 </body></html>
