@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101013"><title>API de Yume</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font:15px/1.5 Geist,system-ui,sans-serif;background:#101013;color:#f2f2f4;height:100dvh;overflow:hidden}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid #2e2f35;background:#202126;border-radius:12px;padding:10px 14px}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid #b7b1ff;outline-offset:2px}
+.primary{background:#8b83f0;border-color:#aaa4ff;color:#14112e;font-weight:600;box-shadow:0 4px 0 #4a449c}
+input,select,textarea{width:100%;background:#101013;border:1px solid #2e2f35;border-radius:12px;padding:12px}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #27282d}
+.logo{font-weight:800;font-size:22px;margin-right:auto}
+.logo b{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid #8b83f0;border-radius:11px;margin-right:8px}
+#auth{height:100%;overflow:auto;padding:24px 16px}
+#authForm{max-width:420px;margin:auto;background:#18191d;border:1px solid #2e2f35;border-radius:22px;padding:28px;display:grid;gap:14px}
+h1{font-size:34px;line-height:1.1;letter-spacing:-1px}
+label{display:grid;gap:6px;font-weight:600}
+.check{display:flex;gap:8px;font-weight:400}.check input{width:auto}
+.link{background:none;border:0;color:#aaa}
+#app{height:100%;max-width:780px;margin:auto;display:flex;flex-direction:column}
+#chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:11px 15px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;background:#1c1d22;border:1px solid #2e2f35;align-self:flex-start}
+.msg.user{align-self:flex-end;background:#8b83f0;color:#14112e;border:0}
+.empty{margin:auto;text-align:center;color:#999}
+#composer{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #27282d}
+textarea{resize:none}
+#side{position:fixed;inset:0 auto 0 0;width:min(310px,85vw);background:#18191d;border-right:1px solid #2e2f35;padding:16px;display:flex;flex-direction:column;gap:10px;transform:translateX(-101%);transition:.25s;z-index:3;visibility:hidden}
+#side.open{transform:none;visibility:visible}
+#list{flex:1;overflow:auto;display:grid;align-content:start;gap:6px}
+#list button{text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#list .on{border-color:#8b83f0}
+#veil{position:fixed;inset:0;background:#0009;z-index:2}
+#keyBox{font-size:12px;overflow-wrap:anywhere;user-select:all;color:#7fd8ae}
+#toast{margin:auto;width:min(360px,90vw);background:#18191d;color:#f2f2f4;border:1px solid #8b83f0;border-radius:20px;padding:24px;text-align:center}
+#toast::backdrop{background:#000a}#toast button{margin-top:18px;width:100%}
+#step{color:#999}fieldset{border:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}legend{font-weight:600;margin-bottom:6px}
+.pick{display:block;text-align:center;border:1px solid #2e2f35;border-radius:14px;padding:18px}.pick input{width:auto;margin-right:8px}
+.pick:has(:checked){border-color:#8b83f0;background:#8b83f022}
+#apiPage{height:100%;overflow:auto;padding:20px 16px;max-width:780px;margin:auto}#apiPage h1{margin:16px 0}
+a.back{color:#b7b1ff}.card{background:#18191d;border:1px solid #2e2f35;border-radius:18px;padding:18px;margin-bottom:14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+progress{width:100%;accent-color:#8b83f0}.tabs{display:flex;gap:8px}.tabs .on{border-color:#8b83f0}
+pre{overflow-x:auto;background:#101013;border-radius:12px;padding:14px;font-size:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main id="apiPage">
+  <a href="/" class="back">← Volver al chat</a>
+  <h1>Tu API</h1>
+  <div class="card"><h2>Uso</h2><p id="usage">Cargando...</p><progress id="bar" max="15" value="0"></progress></div>
+  <div class="card"><h2>API key</h2><p id="keyBox"></p><button class="primary" id="newKey">Crear API key</button></div>
+  <div class="card"><h2>Cómo usarla</h2>
+    <div class="tabs"><button data-l="curl">cURL</button><button data-l="python">Python</button><button data-l="node">Node.js</button></div>
+    <pre id="code"></pre><button id="copy">Copiar código</button></div>
+</main>
+<dialog id="toast"><p id="toastText"></p><form method="dialog"><button class="primary">Entendido</button></form></dialog>
+<script>
+const $ = s => document.querySelector(s);
+let token; try { token = localStorage.getItem('yume_token'); } catch {}
+let lang = 'curl', hasKey = false;
+async function api(route, body) {
+  const r = await fetch('/api/' + route, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) location.href = '/';
+  if (!r.ok) throw new Error(j.error?.message || 'No se pudo conectar.');
+  return j;
+}
+function toast(t) { $('#toastText').textContent = t; if (!$('#toast').open) $('#toast').showModal(); }
+const samples = {
+  curl: (u) => `curl ${u} \\\n  -H "Authorization: Bearer TU_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"messages":[{"role":"user","content":"Hola"}]}'`,
+  python: (u) => `# pip install requests\nimport requests\n\nr = requests.post(\n    "${u}",\n    headers={"Authorization": "Bearer TU_API_KEY"},\n    json={"messages": [{"role": "user", "content": "Hola"}]},\n    timeout=70,\n)\ndata = r.json()\nprint(data["choices"][0]["message"]["content"] if r.ok else data["error"]["message"])`,
+  node: (u) => `// Node 18 o superior, archivo .mjs\nconst r = await fetch("${u}", {\n  method: "POST",\n  headers: { Authorization: "Bearer TU_API_KEY", "Content-Type": "application/json" },\n  body: JSON.stringify({ messages: [{ role: "user", content: "Hola" }] })\n});\nconst data = await r.json();\nconsole.log(r.ok ? data.choices[0].message.content : data.error.message);`
+};
+function showCode() {
+  $('#code').textContent = samples[lang](location.origin + '/v1/chat/completions');
+  document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === lang));
+}
+async function usage() {
+  try {
+    const j = await api('usage');
+    $('#usage').textContent = `${j.used} de ${j.max} solicitudes este minuto${j.reset ? ', se reinicia en ' + j.reset + ' s' : ''}. Te quedan ${j.credits} créditos.`;
+    $('#bar').value = j.used;
+  } catch (e) { $('#usage').textContent = e.message; }
+}
+$('#newKey').onclick = async () => {
+  if (hasKey && !confirm('La key anterior dejará de funcionar. ¿Continuar?')) return;
+  try { const { key } = await api('key', {}); hasKey = true; $('#keyBox').textContent = key; toast('Key creada. Cópiala ahora, no se vuelve a mostrar.'); }
+  catch (e) { toast(e.message); }
+};
+document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; showCode(); });
+$('#copy').onclick = () => navigator.clipboard.writeText($('#code').textContent).then(() => toast('Código copiado.'), () => toast('No se pudo copiar.'));
+if (!token) location.href = '/';
+else {
+  showCode(); usage(); setInterval(usage, 10000);
+  api('me').then(j => { hasKey = j.user.hasKey; if (hasKey) $('#keyBox').textContent = 'Ya tienes una key. Crear otra anula la anterior.'; }).catch(() => {});
+}
+</script>
+</body></html>
