@@ -81,11 +81,16 @@ export default async function handler(req, res) {
     const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0];
     const post = req.method === 'POST';
 
-    if (post && (r === 'register' || r === 'login')) {
+    if (post && (r === 'check' || r === 'register' || r === 'login')) {
       const email = String(b.email || '').trim().toLowerCase();
       const pass = String(b.password || '');
       if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 120 || pass.length < 8 || pass.length > 100)
         throw new Fail(400, 'Escribe un email válido y una contraseña de 8 caracteres o más.');
+      if (r === 'check') {
+        await limit('check:' + ip, 20, 3600);
+        if (await getUser(email)) throw new Fail(409, 'Ese correo ya tiene cuenta. Inicia sesión.');
+        return res.json({ ok: true });
+      }
       if (r === 'register') {
         await limit('reg:' + ip, 5, 3600);
         const name = String(b.name || '').trim().slice(0, 40);
